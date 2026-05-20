@@ -1,0 +1,759 @@
+[계산기]
+
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CASIO fx-570CW ClassWiz Emulator</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts for retro/LCD style -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #121212;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow: hidden; /* 스크롤바 절대 안 생기게 차단 */
+        }
+        
+        /* 화면 크기에 맞춰 동적으로 계산기 크기를 조정하는 Wrapper */
+        .calc-container {
+            /* 세로 비율을 우선해서 화면 높이의 95% 또는 가로 너비의 95% 중 더 작은 쪽에 맞춤 */
+            width: 95vw;
+            height: 95vh;
+            max-width: 420px;
+            max-height: 860px;
+            aspect-ratio: 1 / 2.05; /* 실물 계산기 최적 비율 */
+        }
+
+        /* 도트 매트릭스 느낌의 화면 서체 */
+        .lcd-display {
+            font-family: 'Share Tech Mono', 'Courier New', Courier, monospace;
+            background-color: #cbdbcd;
+            box-shadow: inset 0 3px 8px rgba(0,0,0,0.45);
+            color: #1b261e;
+            text-shadow: 1px 1px 0px rgba(255, 255, 255, 0.35);
+        }
+        
+        /* 물리 버튼의 3D 입체감 데코레이션 */
+        .btn-calc {
+            transition: all 0.05s ease;
+            box-shadow: 0 0.25rem 0px #111111, inset 0 1px 1px rgba(255,255,255,0.15);
+        }
+        .btn-calc:active {
+            transform: translateY(0.15rem);
+            box-shadow: 0 0.1rem 0px #111111, inset 0 1px 1px rgba(255,255,255,0.1);
+        }
+        
+        /* 타원형 가로 버튼 */
+        .btn-oval {
+            border-radius: 9999px;
+        }
+        
+        /* 황동색 SHIFT 버튼 특수 스타일 */
+        .btn-shift {
+            background: linear-gradient(135deg, #c5a059 0%, #a17d3b 100%);
+            box-shadow: 0 0.25rem 0px #5e461a, inset 0 1px 1px rgba(255,255,255,0.3);
+            color: #ffffff;
+            text-shadow: 0 -1px 0px rgba(0,0,0,0.4);
+        }
+        .btn-shift:active {
+            transform: translateY(0.15rem);
+            box-shadow: 0 0.1rem 0px #5e461a;
+        }
+        
+        /* 방향 패드 디자인 */
+        .dpad-center {
+            position: relative;
+            background: #242424;
+            border-radius: 50%;
+            box-shadow: inset 0 2px 6px rgba(0,0,0,0.6), 0 1px 2px rgba(255,255,255,0.05);
+        }
+        .dpad-btn {
+            position: absolute;
+            background: #333333;
+            color: #aaa;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.08s;
+        }
+        .dpad-btn:active {
+            background: #1a1a1a;
+            color: #fff;
+        }
+        
+        /* 노란색 SHIFT 라벨 표시용 */
+        .shift-label {
+            color: #dfb35e;
+            font-weight: 700;
+            line-height: 1;
+        }
+        /* 하늘색 ALPHA / 기타 라벨용 */
+        .blue-label {
+            color: #83b6c5;
+            font-weight: 700;
+            line-height: 1;
+        }
+        
+        /* 스크롤바 완전히 숨기기 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="flex justify-center items-center min-h-screen p-2">
+
+    <!-- 계산기 본체 바디 (화면 높이에 맞춰 유동적으로 축소/확장됨) -->
+    <div class="calc-container relative bg-[#1e1e1e] rounded-[10%] border-4 border-[#141414] p-[5%] shadow-2xl flex flex-col justify-between" style="box-shadow: 0 20px 50px -10px rgba(0,0,0,0.95), inset 0 2px 4px rgba(255,255,255,0.1);">
+        
+        <!-- 상단 제조사 로고 및 모델명 명판 -->
+        <div class="w-full flex justify-between items-start px-1">
+            <div>
+                <span class="text-gray-300 font-black tracking-wider text-[1.2rem] italic leading-none">CASIO</span>
+                <span class="block text-gray-500 text-[0.6rem] font-bold tracking-tight mt-0.5">fx-570CW</span>
+            </div>
+            <div class="text-right">
+                <span class="text-gray-400 font-extrabold text-[0.7rem] tracking-wider uppercase block">CLASSWIZ</span>
+                <span class="text-emerald-500 text-[0.5rem] font-bold uppercase tracking-wider block">Natural V.P.A.M.</span>
+            </div>
+        </div>
+
+        <!-- LCD 디스플레이 영역 -->
+        <div class="w-full lcd-display rounded-[6%] p-[4%] border-2 border-[#151a16] relative flex flex-col justify-between h-[18%]">
+            <!-- 상태 인디케이터 바 -->
+            <div class="flex justify-between items-center text-[0.55rem] font-bold opacity-85 border-b border-[#a9baa9] pb-0.5">
+                <div class="flex gap-1.5">
+                    <span id="indicator-shift" class="px-0.5 rounded bg-transparent text-transparent transition-all">S</span>
+                    <span id="indicator-alpha" class="px-0.5 rounded bg-transparent text-transparent transition-all">A</span>
+                </div>
+                <div class="flex gap-2">
+                    <span id="indicator-angle" class="font-extrabold">DEG</span>
+                    <span class="font-extrabold">MATH</span>
+                    <span>📐</span>
+                </div>
+            </div>
+
+            <!-- 계산 수식 입력 창 (상단) -->
+            <div class="flex-1 flex flex-col justify-center overflow-hidden py-1">
+                <div id="lcd-history" class="text-[0.65rem] text-right text-gray-700 h-[1.1rem] overflow-hidden opacity-75 whitespace-nowrap"></div>
+                <div id="lcd-input" class="text-[1.1rem] text-left font-semibold tracking-wide truncate no-scrollbar overflow-x-auto whitespace-nowrap">
+                    0
+                </div>
+            </div>
+
+            <!-- 결과값 출력 창 (하단 우측) -->
+            <div class="text-right border-t border-dashed border-[#9bb09b] pt-0.5">
+                <span id="lcd-output" class="text-[1.35rem] font-black leading-none">0</span>
+            </div>
+        </div>
+
+        <!-- 컨트롤 및 네비게이션 버튼 존 (ON, HOME, SETTINGS, DPAD) -->
+        <div class="w-full grid grid-cols-5 gap-y-1.5 gap-x-2 items-center border-b border-[#2a2a2a] pb-[3%]">
+            
+            <!-- 1열: ON & SETTINGS -->
+            <div class="flex flex-col items-center gap-0.5">
+                <span class="text-[0.55rem] text-red-500 font-bold leading-none">ON</span>
+                <button onclick="handleSpecial('ON')" class="w-[2.2rem] h-[2.2rem] rounded-full bg-[#2d2d2d] border border-[#3d3d3d] text-gray-300 btn-calc flex items-center justify-center text-[0.65rem] font-bold">
+                    <span>ON</span>
+                </button>
+            </div>
+
+            <div class="flex flex-col items-center gap-0.5">
+                <span class="text-[0.5rem] text-gray-400 font-bold uppercase leading-none">SET</span>
+                <button onclick="handleSpecial('SETTINGS')" class="w-[2.2rem] h-[2.2rem] rounded-full bg-[#2d2d2d] border border-[#3d3d3d] text-gray-300 btn-calc flex items-center justify-center text-[0.7rem]">
+                    ⚙️
+                </button>
+            </div>
+
+            <!-- 중앙 십자 방향키 패드 (DPAD) -->
+            <div class="col-span-2 relative w-[4.8rem] h-[4.8rem] dpad-center mx-auto">
+                <!-- 상 -->
+                <button onclick="handleDpad('UP')" class="dpad-btn w-[1.6rem] h-[1.3rem] top-0 left-[1.6rem] rounded-t-lg" style="clip-path: polygon(15% 100%, 50% 0, 85% 100%);">
+                    <span class="text-[0.55rem] mt-0.5">▲</span>
+                </button>
+                <!-- 좌 -->
+                <button onclick="handleDpad('LEFT')" class="dpad-btn w-[1.3rem] h-[1.6rem] top-[1.6rem] left-0 rounded-l-lg" style="clip-path: polygon(100% 15%, 0 50%, 100% 85%);">
+                    <span class="text-[0.55rem] mr-0.5">◀</span>
+                </button>
+                <!-- 중앙 OK 인터페이스 구조 -->
+                <div class="absolute w-[1.6rem] h-[1.6rem] top-[1.6rem] left-[1.6rem] bg-[#1a1a1a] rounded-full flex items-center justify-center text-[0.5rem] font-black text-gray-500">
+                    OK
+                </div>
+                <!-- 우 -->
+                <button onclick="handleDpad('RIGHT')" class="dpad-btn w-[1.3rem] h-[1.6rem] top-[1.6rem] right-0 rounded-r-lg" style="clip-path: polygon(0 15%, 100% 50%, 0 85%);">
+                    <span class="text-[0.55rem] ml-0.5">▶</span>
+                </button>
+                <!-- 하 -->
+                <button onclick="handleDpad('DOWN')" class="dpad-btn w-[1.6rem] h-[1.3rem] bottom-0 left-[1.6rem] rounded-b-lg" style="clip-path: polygon(15% 0, 50% 100%, 85% 0);">
+                    <span class="text-[0.55rem] mb-0.5">▼</span>
+                </button>
+            </div>
+
+            <!-- 5열: BACK & HOME -->
+            <div class="flex flex-col items-center gap-0.5">
+                <span class="text-[0.5rem] text-gray-400 font-bold uppercase leading-none">HOME</span>
+                <button onclick="handleSpecial('HOME')" class="w-[2.2rem] h-[2.2rem] rounded-full bg-[#2d2d2d] border border-[#3d3d3d] text-gray-300 btn-calc flex items-center justify-center text-[0.7rem]">
+                    🏠
+                </button>
+            </div>
+
+        </div>
+
+        <!-- 기능 보조 라인 버튼 존 (SHIFT, VARIABLE, FUNCTION, CATALOG, TOOLS) -->
+        <div class="w-full grid grid-cols-5 gap-2 justify-items-center">
+            
+            <!-- SHIFT (황동색 골드 스타일) -->
+            <div class="flex flex-col items-center w-full">
+                <span class="shift-label text-[0.5rem] mb-0.5">SHIFT</span>
+                <button onclick="toggleShift()" id="btn-shift" class="w-full h-[1.45rem] btn-oval btn-shift flex items-center justify-center text-[0.7rem] font-black">
+                    ⇧
+                </button>
+            </div>
+
+            <!-- VARIABLE -->
+            <div class="flex flex-col items-center w-full">
+                <span class="blue-label text-[0.5rem] mb-0.5">[x]</span>
+                <button onclick="handleSpecial('VAR')" class="w-full h-[1.45rem] btn-oval bg-[#2d2d2d] border border-[#3d3d3d] text-gray-300 text-[0.55rem] font-bold btn-calc">
+                    VAR
+                </button>
+            </div>
+
+            <!-- FUNCTION -->
+            <div class="flex flex-col items-center w-full">
+                <span class="shift-label text-[0.5rem] mb-0.5">f(x)</span>
+                <button onclick="handleSpecial('FUNC')" class="w-full h-[1.45rem] btn-oval bg-[#2d2d2d] border border-[#3d3d3d] text-gray-300 text-[0.55rem] font-bold btn-calc">
+                    f(x)
+                </button>
+            </div>
+
+            <!-- CATALOG -->
+            <div class="flex flex-col items-center w-full">
+                <span class="shift-label text-[0.5rem] mb-0.5">📖</span>
+                <button onclick="handleSpecial('CATALOG')" class="w-full h-[1.45rem] btn-oval bg-[#2d2d2d] border border-[#3d3d3d] text-gray-300 text-[0.5rem] font-bold btn-calc">
+                    CATALOG
+                </button>
+            </div>
+
+            <!-- TOOLS -->
+            <div class="flex flex-col items-center w-full">
+                <span class="blue-label text-[0.5rem] mb-0.5">⚙️</span>
+                <button onclick="handleSpecial('TOOLS')" class="w-full h-[1.45rem] btn-oval bg-[#2d2d2d] border border-[#3d3d3d] text-gray-300 text-[0.55rem] font-bold btn-calc">
+                    TOOLS
+                </button>
+            </div>
+
+        </div>
+
+        <!-- 3열 공학용 특수 함수 연산키 레이아웃 (6개 열 배치) -->
+        <div class="w-full grid grid-cols-6 gap-x-1.5 gap-y-1.5 justify-items-center">
+            
+            <!-- 1열 1번째 줄: x (미지수) -->
+            <div class="flex flex-col items-center w-full">
+                <div class="flex justify-between w-full px-0.5 text-[0.45rem] mb-0.5 leading-none">
+                    <span class="shift-label">abc</span>
+                    <span class="blue-label">x</span>
+                </div>
+                <button onclick="handleKey('x')" class="w-full h-[1.4rem] btn-oval bg-[#333333] text-gray-100 text-[0.75rem] font-semibold btn-calc">
+                    <i>x</i>
+                </button>
+            </div>
+
+            <!-- 분수 입력 키 -->
+            <div class="flex flex-col items-center w-full">
+                <div class="flex justify-between w-full px-0.5 text-[0.45rem] mb-0.5 leading-none">
+                    <span class="shift-label">d/c</span>
+                    <span class="blue-label">a/b</span>
+                </div>
+                <button onclick="handleKey('/')" class="w-full h-[1.4rem] btn-oval bg-[#333333] text-gray-100 text-[0.55rem] font-bold btn-calc">
+                    믐
+                </button>
+            </div>
+
+            <!-- 루트 √ 키 -->
+            <div class="flex flex-col items-center w-full">
+                <div class="flex justify-between w-full px-0.5 text-[0.45rem] mb-0.5 leading-none">
+                    <span class="shift-label">³√</span>
+                    <span class="blue-label">√</span>
+                </div>
+                <button onclick="handleKey('sqrt(')" class="w-full h-[1.4rem] btn-oval bg-[#333333] text-gray-100 text-[0.75rem] font-bold btn-calc">
+                    √
+                </button>
+            </div>
+
+            <!-- 제곱/거듭제곱 키 -->
+            <div class="flex flex-col items-center w-full">
+                <div class="flex justify-between w-full px-0.5 text-[0.45rem] mb-0.5 leading-none">
+                    <span class="shift-label">x³</span>
+                    <span class="blue-label">xⁿ</span>
+                </div>
+                <button onclick="handleKey('^')" class="w-full h-[1.4rem] btn-oval bg-[#333333] text-gray-100 text-[0.6rem] font-bold btn-calc">
+                    x<sup>■</sup>
+                </button>
+            </div>
+
+            <!-- 로그 log10 -->
+            <div class="flex flex-col items-center w-full">
+                <div class="flex justify-between w-full px-0.5 text-[0.45rem] mb-0.5 leading-none">
+                    <span class="shift-label">10ˣ</span>
+                    <span class="blue-label">log</span>
+                </div>
+                <button onclick="handleKey('log10(')" class="w-full h-[1.4rem] btn-oval bg-[#333333] text-gray-100 text-[0.55rem] font-bold btn-calc">
+                    log
+                </button>
+            </div>
+
+            <!-- 자연로그 ln -->
+            <div class="flex flex-col items-center w-full">
+                <div class="flex justify-between w-full px-0.5 text-[0.45rem] mb-0.5 leading-none">
+                    <span class="shift-label">eˣ</span>
+                    <span class="blue-label">ln</span>
+                </div>
+                <button onclick="handleKey('ln(')" class="w-full h-[1.4rem] btn-oval bg-[#333333] text-gray-100 text-[0.55rem] font-bold btn-calc">
+                    ln
+                </button>
+            </div>
+
+            <!-- ANS 키 -->
+            <div class="flex flex-col items-center w-full">
+                <div class="flex justify-between w-full px-0.5 text-[0.45rem] mb-0.5 leading-none">
+                    <span class="shift-label">PREV</span>
+                    <span class="blue-label">ANS</span>
+                </div>
+                <button onclick="handleKey('Ans')" class="w-full h-[1.4rem] btn-oval bg-[#333333] text-gray-100 text-[0.55rem] font-bold btn-calc">
+                    Ans
+                </button>
+            </div>
+
+            <!-- sin -->
+            <div class="flex flex-col items-center w-full">
+                <div class="flex justify-between w-full px-0.5 text-[0.45rem] mb-0.5 leading-none">
+                    <span class="shift-label">asin</span>
+                    <span class="blue-label">sin</span>
+                </div>
+                <button onclick="handleKey('sin(')" class="w-full h-[1.4rem] btn-oval bg-[#333333] text-gray-100 text-[0.55rem] font-bold btn-calc">
+                    sin
+                </button>
+            </div>
+
+            <!-- cos -->
+            <div class="flex flex-col items-center w-full">
+                <div class="flex justify-between w-full px-0.5 text-[0.45rem] mb-0.5 leading-none">
+                    <span class="shift-label">acos</span>
+                    <span class="blue-label">cos</span>
+                </div>
+                <button onclick="handleKey('cos(')" class="w-full h-[1.4rem] btn-oval bg-[#333333] text-gray-100 text-[0.55rem] font-bold btn-calc">
+                    cos
+                </button>
+            </div>
+
+            <!-- tan -->
+            <div class="flex flex-col items-center w-full">
+                <div class="flex justify-between w-full px-0.5 text-[0.45rem] mb-0.5 leading-none">
+                    <span class="shift-label">atan</span>
+                    <span class="blue-label">tan</span>
+                </div>
+                <button onclick="handleKey('tan(')" class="w-full h-[1.4rem] btn-oval bg-[#333333] text-gray-100 text-[0.55rem] font-bold btn-calc">
+                    tan
+                </button>
+            </div>
+
+            <!-- 좌괄호 ( -->
+            <div class="flex flex-col items-center w-full">
+                <div class="flex justify-between w-full px-0.5 text-[0.45rem] mb-0.5 leading-none">
+                    <span class="shift-label">{</span>
+                    <span class="blue-label">[</span>
+                </div>
+                <button onclick="handleKey('(')" class="w-full h-[1.4rem] btn-oval bg-[#333333] text-gray-100 text-[0.7rem] font-bold btn-calc">
+                    (
+                </button>
+            </div>
+
+            <!-- 우괄호 ) -->
+            <div class="flex flex-col items-center w-full">
+                <div class="flex justify-between w-full px-0.5 text-[0.45rem] mb-0.5 leading-none">
+                    <span class="shift-label">}</span>
+                    <span class="blue-label">]</span>
+                </div>
+                <button onclick="handleKey(')')" class="w-full h-[1.4rem] btn-oval bg-[#333333] text-gray-100 text-[0.7rem] font-bold btn-calc">
+                    )
+                </button>
+            </div>
+
+        </div>
+
+        <!-- 하단 메인 숫자 키패드 및 기본 연산자 영역 (5열 그리드) -->
+        <div class="w-full grid grid-cols-5 gap-x-2 gap-y-2.5 justify-items-center">
+            
+            <!-- 7 / SHIFT: π -->
+            <div class="flex flex-col items-center w-full">
+                <span class="shift-label text-[0.45rem] mb-0.5">π</span>
+                <button onclick="handleKey('7')" class="w-full h-[1.95rem] btn-oval bg-[#444444] text-white text-[1rem] font-bold btn-calc">7</button>
+            </div>
+            <!-- 8 / SHIFT: e -->
+            <div class="flex flex-col items-center w-full">
+                <span class="shift-label text-[0.45rem] mb-0.5">e</span>
+                <button onclick="handleKey('8')" class="w-full h-[1.95rem] btn-oval bg-[#444444] text-white text-[1rem] font-bold btn-calc">8</button>
+            </div>
+            <!-- 9 -->
+            <div class="flex flex-col items-center w-full">
+                <span class="shift-label text-[0.45rem] mb-0.5">i</span>
+                <button onclick="handleKey('9')" class="w-full h-[1.95rem] btn-oval bg-[#444444] text-white text-[1rem] font-bold btn-calc">9</button>
+            </div>
+            <!-- DEL 지우기 -->
+            <div class="flex flex-col items-center w-full">
+                <span class="shift-label text-red-400 text-[0.42rem] mb-0.5">CLEAR</span>
+                <button onclick="handleSpecial('DEL')" class="w-full h-[1.95rem] btn-oval bg-[#6d2f2f] text-red-100 text-[0.6rem] font-black btn-calc">DEL</button>
+            </div>
+            <!-- AC 전체 초기화 -->
+            <div class="flex flex-col items-center w-full">
+                <span class="shift-label text-red-400 text-[0.42rem] mb-0.5">OFF</span>
+                <button onclick="handleSpecial('AC')" class="w-full h-[1.95rem] btn-oval bg-[#6d2f2f] text-red-100 text-[0.6rem] font-black btn-calc">AC</button>
+            </div>
+
+            <!-- 4 -->
+            <div class="flex flex-col items-center w-full">
+                <span class="shift-label text-[0.45rem] mb-0.5">A</span>
+                <button onclick="handleKey('4')" class="w-full h-[1.95rem] btn-oval bg-[#444444] text-white text-[1rem] font-bold btn-calc">4</button>
+            </div>
+            <!-- 5 -->
+            <div class="flex flex-col items-center w-full">
+                <span class="shift-label text-[0.45rem] mb-0.5">B</span>
+                <button onclick="handleKey('5')" class="w-full h-[1.95rem] btn-oval bg-[#444444] text-white text-[1rem] font-bold btn-calc">5</button>
+            </div>
+            <!-- 6 -->
+            <div class="flex flex-col items-center w-full">
+                <span class="shift-label text-[0.45rem] mb-0.5">C</span>
+                <button onclick="handleKey('6')" class="w-full h-[1.95rem] btn-oval bg-[#444444] text-white text-[1rem] font-bold btn-calc">6</button>
+            </div>
+            <!-- 곱하기 × -->
+            <div class="flex flex-col items-center w-full">
+                <span class="shift-label text-[0.45rem] mb-0.5">nPr</span>
+                <button onclick="handleKey('*')" class="w-full h-[1.95rem] btn-oval bg-[#2d2d2d] text-gray-200 text-[1rem] font-bold btn-calc">×</button>
+            </div>
+            <!-- 나누기 ÷ -->
+            <div class="flex flex-col items-center w-full">
+                <span class="shift-label text-[0.45rem] mb-0.5">nCr</span>
+                <button onclick="handleKey('/')" class="w-full h-[1.95rem] btn-oval bg-[#2d2d2d] text-gray-200 text-[1rem] font-bold btn-calc">÷</button>
+            </div>
+
+            <!-- 1 -->
+            <div class="flex flex-col items-center w-full">
+                <span class="shift-label text-[0.45rem] mb-0.5">D</span>
+                <button onclick="handleKey('1')" class="w-full h-[1.95rem] btn-oval bg-[#444444] text-white text-[1rem] font-bold btn-calc">1</button>
+            </div>
+            <!-- 2 -->
+            <div class="flex flex-col items-center w-full">
+                <span class="shift-label text-[0.45rem] mb-0.5">E</span>
+                <button onclick="handleKey('2')" class="w-full h-[1.95rem] btn-oval bg-[#444444] text-white text-[1rem] font-bold btn-calc">2</button>
+            </div>
+            <!-- 3 -->
+            <div class="flex flex-col items-center w-full">
+                <span class="shift-label text-[0.45rem] mb-0.5">F</span>
+                <button onclick="handleKey('3')" class="w-full h-[1.95rem] btn-oval bg-[#444444] text-white text-[1rem] font-bold btn-calc">3</button>
+            </div>
+            <!-- 더하기 + -->
+            <div class="flex flex-col items-center w-full">
+                <span class="shift-label text-[0.45rem] mb-0.5">Pol</span>
+                <button onclick="handleKey('+')" class="w-full h-[1.95rem] btn-oval bg-[#2d2d2d] text-gray-200 text-[1.1rem] font-bold btn-calc">+</button>
+            </div>
+            <!-- 빼기 - -->
+            <div class="flex flex-col items-center w-full">
+                <span class="shift-label text-[0.45rem] mb-0.5">Rec</span>
+                <button onclick="handleKey('-')" class="w-full h-[1.95rem] btn-oval bg-[#2d2d2d] text-gray-200 text-[1.1rem] font-bold btn-calc">−</button>
+            </div>
+
+            <!-- 0 -->
+            <div class="flex flex-col items-center w-full">
+                <span class="shift-label text-[0.45rem] mb-0.5">Rnd</span>
+                <button onclick="handleKey('0')" class="w-full h-[1.95rem] btn-oval bg-[#444444] text-white text-[1rem] font-bold btn-calc">0</button>
+            </div>
+            <!-- 소수점 . -->
+            <div class="flex flex-col items-center w-full">
+                <span class="shift-label text-[0.45rem] mb-0.5">Ran#</span>
+                <button onclick="handleKey('.')" class="w-full h-[1.95rem] btn-oval bg-[#444444] text-white text-[1rem] font-bold btn-calc">.</button>
+            </div>
+            <!-- 지수입력 x10ⁿ -->
+            <div class="flex flex-col items-center w-full">
+                <span class="shift-label text-[0.45rem] mb-0.5">e</span>
+                <button onclick="handleKey('EXP')" class="w-full h-[1.95rem] btn-oval bg-[#333333] text-gray-200 text-[0.55rem] font-bold btn-calc leading-tight">×10ˣ</button>
+            </div>
+            <!-- FORMAT 변경 버튼 (라디안 모드 토글 대용) -->
+            <div class="flex flex-col items-center w-full">
+                <span class="shift-label text-[0.45rem] mb-0.5">≈</span>
+                <button onclick="toggleAngleMode()" class="w-full h-[1.95rem] btn-oval bg-[#2d2d2d] text-gray-300 btn-calc flex flex-col justify-center items-center">
+                    <span class="text-[0.5rem] font-black leading-none">FORMAT</span>
+                    <span class="text-[0.4rem] text-gray-400 mt-0.5">D ⇆ R</span>
+                </button>
+            </div>
+            <!-- EXE 실행 버튼 -->
+            <div class="flex flex-col items-center w-full">
+                <span class="shift-label text-emerald-400 text-[0.45rem] mb-0.5">%</span>
+                <button onclick="calculate()" class="w-full h-[1.95rem] btn-oval bg-[#24422e] text-emerald-300 text-[0.8rem] font-black btn-calc">EXE</button>
+            </div>
+
+        </div>
+
+        <!-- 하단 장식용 슬릿 그릴 디자인 (크기에 맞춰 미세 축소) -->
+        <div class="mt-2.5 flex gap-1 w-16 mx-auto">
+            <div class="w-full h-[2.5px] bg-[#111] rounded-full"></div>
+            <div class="w-full h-[2.5px] bg-[#111] rounded-full"></div>
+            <div class="w-full h-[2.5px] bg-[#111] rounded-full"></div>
+        </div>
+
+    </div>
+
+    <script>
+        // 전역 상태 변수들
+        let isShiftActive = false;
+        let angleMode = 'DEG'; 
+        let lastAnswer = 0;
+        let inputExpression = "";
+        let isResultShown = false;
+
+        const lcdInput = document.getElementById('lcd-input');
+        const lcdOutput = document.getElementById('lcd-output');
+        const lcdHistory = document.getElementById('lcd-history');
+        const indShift = document.getElementById('indicator-shift');
+        const indAngle = document.getElementById('indicator-angle');
+
+        // 입력 텍스트 업데이트
+        function updateDisplay() {
+            if (inputExpression === "") {
+                lcdInput.innerText = "0";
+            } else {
+                let formatted = inputExpression
+                    .replace(/\*/g, '×')
+                    .replace(/\//g, '÷')
+                    .replace(/sqrt\(/g, '√(')
+                    .replace(/log10\(/g, 'log(')
+                    .replace(/Math.PI/g, 'π')
+                    .replace(/Math.E/g, 'e');
+                lcdInput.innerText = formatted;
+            }
+        }
+
+        // 키 입력 처리
+        function handleKey(key) {
+            if (isResultShown) {
+                if (!['+', '-', '*', '/', '^'].includes(key)) {
+                    inputExpression = "";
+                }
+                isResultShown = false;
+            }
+
+            if (isShiftActive) {
+                switch(key) {
+                    case '7':
+                        inputExpression += "Math.PI";
+                        break;
+                    case '8':
+                        inputExpression += "Math.E";
+                        break;
+                    case '9':
+                        inputExpression += "i";
+                        break;
+                    case 'x':
+                        inputExpression += "/";
+                        break;
+                    case 'sqrt(':
+                        inputExpression += "cbrt(";
+                        break;
+                    case 'sin(':
+                        inputExpression += "asin(";
+                        break;
+                    case 'cos(':
+                        inputExpression += "acos(";
+                        break;
+                    case 'tan(':
+                        inputExpression += "atan(";
+                        break;
+                    default:
+                        appendStandardKey(key);
+                }
+                toggleShift(false);
+            } else {
+                appendStandardKey(key);
+            }
+
+            updateDisplay();
+        }
+
+        function appendStandardKey(key) {
+            if (key === 'EXP') {
+                inputExpression += "*10^";
+            } else if (key === 'x') {
+                inputExpression += "x";
+            } else {
+                inputExpression += key;
+            }
+        }
+
+        // 특수 제어 기능 처리 (AC, DEL 등)
+        function handleSpecial(action) {
+            switch(action) {
+                case 'AC':
+                    inputExpression = "";
+                    lcdHistory.innerText = "";
+                    lcdOutput.innerText = "0";
+                    isResultShown = false;
+                    toggleShift(false);
+                    updateDisplay();
+                    break;
+                case 'DEL':
+                    if (inputExpression.length > 0) {
+                        if (inputExpression.endsWith('Math.PI')) {
+                            inputExpression = inputExpression.slice(0, -7);
+                        } else if (inputExpression.endsWith('Math.E')) {
+                            inputExpression = inputExpression.slice(0, -6);
+                        } else if (inputExpression.endsWith('log10(') || inputExpression.endsWith('cbrt(')) {
+                            inputExpression = inputExpression.slice(0, -6);
+                        } else if (inputExpression.endsWith('sqrt(') || inputExpression.endsWith('asin(') || inputExpression.endsWith('acos(') || inputExpression.endsWith('atan(')) {
+                            inputExpression = inputExpression.slice(0, -5);
+                        } else if (inputExpression.endsWith('sin(') || inputExpression.endsWith('cos(') || inputExpression.endsWith('tan(')) {
+                            inputExpression = inputExpression.slice(0, -4);
+                        } else {
+                            inputExpression = inputExpression.slice(0, -1);
+                        }
+                    }
+                    updateDisplay();
+                    break;
+                case 'ON':
+                    handleSpecial('AC');
+                    lcdOutput.innerText = "WELCOME";
+                    setTimeout(() => {
+                        lcdOutput.innerText = "0";
+                    }, 1000);
+                    break;
+                case 'HOME':
+                case 'SETTINGS':
+                case 'CATALOG':
+                case 'TOOLS':
+                case 'VAR':
+                case 'FUNC':
+                    showSystemMessage(action + " Mode");
+                    break;
+            }
+        }
+
+        function showSystemMessage(msg) {
+            lcdHistory.innerText = "SYSTEM MENU";
+            lcdOutput.innerText = msg;
+            setTimeout(() => {
+                lcdHistory.innerText = "";
+                lcdOutput.innerText = "0";
+            }, 1200);
+        }
+
+        function handleDpad(dir) {
+            if (dir === 'UP' && lastAnswer !== 0) {
+                inputExpression = lastAnswer.toString();
+                updateDisplay();
+            } else {
+                showSystemMessage("NAV " + dir);
+            }
+        }
+
+        function toggleShift(forceState = null) {
+            if (forceState !== null) {
+                isShiftActive = forceState;
+            } else {
+                isShiftActive = !isShiftActive;
+            }
+
+            if (isShiftActive) {
+                indShift.classList.remove('text-transparent');
+                indShift.classList.add('bg-amber-600', 'text-white');
+            } else {
+                indShift.classList.add('text-transparent');
+                indShift.classList.remove('bg-amber-600', 'text-white');
+            }
+        }
+
+        function toggleAngleMode() {
+            if (angleMode === 'DEG') {
+                angleMode = 'RAD';
+            } else {
+                angleMode = 'DEG';
+            }
+            indAngle.innerText = angleMode;
+        }
+
+        // 수식 계산
+        function calculate() {
+            if (inputExpression.trim() === "") return;
+
+            let jsExpression = inputExpression;
+            jsExpression = jsExpression.replace(/x/g, "2"); 
+            jsExpression = jsExpression.replace(/\^/g, "**");
+
+            const isRad = (angleMode === 'RAD');
+            const sinVal = (val) => isRad ? Math.sin(val) : Math.sin(val * Math.PI / 180);
+            const cosVal = (val) => isRad ? Math.cos(val) : Math.cos(val * Math.PI / 180);
+            const tanVal = (val) => isRad ? Math.tan(val) : Math.tan(val * Math.PI / 180);
+
+            const asinVal = (val) => isRad ? Math.asin(val) : Math.asin(val) * 180 / Math.PI;
+            const acosVal = (val) => isRad ? Math.acos(val) : Math.acos(val) * 180 / Math.PI;
+            const atanVal = (val) => isRad ? Math.atan(val) : Math.atan(val) * 180 / Math.PI;
+
+            const log10Val = (val) => Math.log10(val);
+            const lnVal = (val) => Math.log(val);
+            const cbrtVal = (val) => Math.cbrt(val);
+            const sqrtVal = (val) => Math.sqrt(val);
+
+            jsExpression = jsExpression.replace(/sin\(/g, "sinVal(");
+            jsExpression = jsExpression.replace(/cos\(/g, "cosVal(");
+            jsExpression = jsExpression.replace(/tan\(/g, "tanVal(");
+            jsExpression = jsExpression.replace(/asin\(/g, "asinVal(");
+            jsExpression = jsExpression.replace(/acos\(/g, "acosVal(");
+            jsExpression = jsExpression.replace(/atan\(/g, "atanVal(");
+            jsExpression = jsExpression.replace(/log10\(/g, "log10Val(");
+            jsExpression = jsExpression.replace(/ln\(/g, "lnVal(");
+            jsExpression = jsExpression.replace(/cbrt\(/g, "cbrtVal(");
+            jsExpression = jsExpression.replace(/sqrt\(/g, "sqrtVal(");
+            jsExpression = jsExpression.replace(/Ans/g, lastAnswer.toString());
+
+            let openBrackets = (jsExpression.match(/\(/g) || []).length;
+            let closeBrackets = (jsExpression.match(/\)/g) || []).length;
+            while (openBrackets > closeBrackets) {
+                jsExpression += ")";
+                inputExpression += ")";
+                closeBrackets++;
+            }
+
+            try {
+                let result = eval(jsExpression);
+
+                if (result === undefined || isNaN(result)) {
+                    throw new Error("Invalid Format");
+                }
+
+                if (typeof result === 'number' && !Number.isInteger(result)) {
+                    result = parseFloat(result.toFixed(10));
+                }
+
+                lcdHistory.innerText = inputExpression + " =";
+                lcdOutput.innerText = result;
+                lastAnswer = result;
+                isResultShown = true;
+
+            } catch (error) {
+                lcdOutput.innerText = "Syntax ERROR";
+                isResultShown = true;
+            }
+        }
+    </script>
+</body>
+</html>
+
+```
